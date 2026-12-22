@@ -6,6 +6,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
+builder.Services.AddHttpClient("api", http =>
+    http.BaseAddress = new Uri(builder.Configuration["ApiBaseUrl"]!));
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.

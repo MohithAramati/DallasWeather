@@ -1,7 +1,72 @@
 ﻿@page "/"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject IHttpClientFactory Factory
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Dallas Weather</PageTitle>
+<h1>Dallas weather</h1>
 
-<h1>Hello, world!</h1>
+@if (_loading)
+{
+    <p>Loading weather data…</p>
+}
+else if (_error is not null)
+{
+    <p role="alert">@_error</p>
+    <button @onclick="LoadAsync">Try again</button>
+}
+else
+{
+    <table>
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Low °F</th>
+                <th>High °F</th>
+                <th>Rain (in)</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in _rows)
+            {
+                <tr>
+                    <td>@(row.Date?.ToString("yyyy-MM-dd") ?? row.Input)</td>
+                    <td>@row.MinTempF</td>
+                    <td>@row.MaxTempF</td>
+                    <td>@row.PrecipitationIn</td>
+                    <td>@(row.Error ?? row.Status)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
 
-Welcome to your new app.
+@code {
+    private record WeatherRow(string Input, DateOnly? Date, double? MinTempF,
+        double? MaxTempF, double? PrecipitationIn, string Status, string? Error);
+
+    private List<WeatherRow> _rows = [];
+    private bool _loading = true;
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _rows = await Factory.CreateClient("api")
+                .GetFromJsonAsync<List<WeatherRow>>("api/weather") ?? [];
+        }
+        catch (Exception)
+        {
+            _error = "Could not load weather data. Is the API running?";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}
