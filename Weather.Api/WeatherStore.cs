@@ -5,7 +5,6 @@ namespace Weather.Api;
 public class WeatherStore(IHostEnvironment env, IConfiguration config,
     ILogger<WeatherStore> log)
 {
-
     // Uses weather data 
     private readonly string _dir = Path.Combine(env.ContentRootPath,
         config["Weather:DataFolder"] ?? "weather-data");
@@ -20,19 +19,35 @@ public class WeatherStore(IHostEnvironment env, IConfiguration config,
         try
         {
             var json = await File.ReadAllTextAsync(path, ct);
-            return JsonSerializer.Deserialize<DailyWeather>(json);
+            var weather = JsonSerializer.Deserialize<DailyWeather>(json);
+            if (weather?.Date == date) return weather;
+
+            log.LogWarning("Invalid file {Path}, fetching again", path);
         }
-        catch (JsonException ex)
+        catch (Exception ex) when (ex is JsonException or IOException
+            or UnauthorizedAccessException)
         {
-            log.LogWarning(ex, "Corrupt file {Path}, fetching again", path);
-            return null;
+            log.LogWarning(ex, "Could not read {Path}, fetching again", path);
         }
+
+        return null;
     }
 
+    // Saving is best effort: a disk problem should not hide weather we already have.
     public async Task SaveAsync(DailyWeather weather, CancellationToken ct)
     {
-        Directory.CreateDirectory(_dir);
-        await File.WriteAllTextAsync(PathFor(weather.Date),
-            JsonSerializer.Serialize(weather), ct);
+        var path = PathFor(weather.Date);
+        var temp = $"{path}.{Guid.NewGuid():N}.tmp";
+
+        try
+        {
+            Directory.CreateDirectory(_dir);
+            await File.WriteAllTextAsync(temp, JsonSerializer.Serialize(weather), ct);
+            File.Move(temp, path, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            log.LogWarning(ex, "Could not save {Path}", path);
+        }
     }
 }
