@@ -3,51 +3,125 @@
 @inject IHttpClientFactory Factory
 
 <PageTitle>Dallas Weather</PageTitle>
-<h1>Dallas weather</h1>
 
-@if (_loading)
-{
-    <p>Loading weather data…</p>
-}
-else if (_error is not null)
-{
-    <p role="alert">@_error</p>
-    <button @onclick="LoadAsync">Try again</button>
-}
-else
-{
-    <table>
-        <thead>
-            <tr>
-                <th>Date</th>
-                <th>Low °F</th>
-                <th>High °F</th>
-                <th>Rain (in)</th>
-                <th>Status</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var row in _rows)
-            {
+<main class="page">
+    <header class="top">
+        <div>
+            <h1>Dallas weather</h1>
+            <p class="muted">Historical daily data from Open-Meteo</p>
+        </div>
+        @if (!_loading && _error is null)
+        {
+            <button class="btn" @onclick="ToggleUnit">
+                Show @(_celsius ? "°F" : "°C")
+            </button>
+        }
+    </header>
+
+    @if (_loading)
+    {
+        <div class="state" role="status">
+            <div class="spinner"></div>
+            <p>Loading weather data…</p>
+        </div>
+    }
+    else if (_error is not null)
+    {
+        <div class="state error" role="alert">
+            <p>@_error</p>
+            <button class="btn" @onclick="LoadAsync">Try again</button>
+        </div>
+    }
+    else
+    {
+        <section class="tiles">
+            <div class="tile">
+                <span>Hottest</span>
+                <strong>@Temp(Loaded.Max(r => r.MaxTempF))@Unit</strong>
+            </div>
+            <div class="tile">
+                <span>Coldest</span>
+                <strong>@Temp(Loaded.Min(r => r.MinTempF))@Unit</strong>
+            </div>
+        </section>
+
+        <label class="filter">
+            Low of at least (@Unit)
+            <input type="number" placeholder="Any"
+                   @bind="_minTemp" @bind:event="oninput" />
+        </label>
+
+        <table>
+            <thead>
                 <tr>
-                    <td>@(row.Date?.ToString("yyyy-MM-dd") ?? row.Input)</td>
-                    <td>@row.MinTempF</td>
-                    <td>@row.MaxTempF</td>
-                    <td>@row.PrecipitationIn</td>
-                    <td>@(row.Error ?? row.Status)</td>
+                    @foreach (var col in Columns)
+                    {
+                        <th aria-sort="@AriaSort(col.Key)">
+                            <button @onclick="() => SortBy(col.Key)">
+                                @col.Label @Arrow(col.Key)
+                            </button>
+                        </th>
+                    }
                 </tr>
-            }
-        </tbody>
-    </table>
-}
+            </thead>
+            <tbody>
+                @foreach (var row in Rows)
+                {
+                    var isOpen = _open == row.Date;
+                    <tr @key="row.Input">
+                        <td>
+                            <button class="link"
+                                    aria-expanded="@(isOpen ? "true" : "false")"
+                                    @onclick="() => ToggleRow(row.Date)">
+                                @row.Date?.ToString("yyyy-MM-dd")
+                            </button>
+                        </td>
+                        <td>@Temp(row.MinTempF)</td>
+                        <td>@Temp(row.MaxTempF)</td>
+                        <td>@(row.PrecipitationIn?.ToString("0.00")) in</td>
+                    </tr>
+                    @if (isOpen)
+                    {
+                        <tr class="details">
+                            <td colspan="4">
+                                <div>Written in file as: @row.Input</div>
+                                <div>Temperature swing: @Swing(row)</div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+
+        <p class="muted" role="status">
+            @Rows.Count() of @Loaded.Count() dates shown
+        </p>
+
+        @foreach (var problem in _rows.Where(r => r.Status != "Ok"))
+        {
+            <p class="notice">⚠ @problem.Input: @problem.Error</p>
+        }
+    }
+</main>
 
 @code {
     private record WeatherRow(string Input, DateOnly? Date, double? MinTempF,
         double? MaxTempF, double? PrecipitationIn, string Status, string? Error);
 
+    private static readonly (string Key, string Label)[] Columns =
+        [("date", "Date"), ("min", "Low"), ("max", "High"), ("rain", "Rain")];
+
     private List<WeatherRow> _rows = [];
     private bool _loading = true;
+    private bool _celsius;
+    private bool _descending;
     private string? _error;
+    private string _sort = "date";
+    private double? _minTemp;
+    private DateOnly? _open;
+
+    private string Unit => _celsius ? "°C" : "°F";
+    private IEnumerable<WeatherRow> Loaded => _rows.Where(r => r.Status == "Ok");
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
@@ -67,6 +141,51 @@ else
         finally
         {
             _loading = false;
+        }
+    }
+
+    private double? Convert(double? f) => _celsius ? (f - 32) * 5 / 9 : f;
+    private string Temp(double? f) => Convert(f)?.ToString("0.0") ?? "–";
+
+    private string Swing(WeatherRow r) =>
+        $"{Convert(r.MaxTempF) - Convert(r.MinTempF):0.0}{Unit}";
+
+    private void ToggleUnit()
+    {
+        _celsius = !_celsius;
+        _minTemp = null; 
+    }
+
+    private void ToggleRow(DateOnly? date) => _open = _open == date ? null : date;
+
+    private void SortBy(string column)
+    {
+        _descending = _sort == column && !_descending;
+        _sort = column;
+    }
+
+    private string Arrow(string column) =>
+        _sort != column ? "" : _descending ? "↓" : "↑";
+
+    private string AriaSort(string column) =>
+        _sort != column ? "none" : _descending ? "descending" : "ascending";
+
+    private IEnumerable<WeatherRow> Rows
+    {
+        get
+        {
+            var rows = Loaded.Where(r =>
+                _minTemp is null || Convert(r.MinTempF) >= _minTemp);
+
+            Func<WeatherRow, object?> key = _sort switch
+            {
+                "min" => r => r.MinTempF,
+                "max" => r => r.MaxTempF,
+                "rain" => r => r.PrecipitationIn,
+                _ => r => r.Date
+            };
+
+            return _descending ? rows.OrderByDescending(key) : rows.OrderBy(key);
         }
     }
 }

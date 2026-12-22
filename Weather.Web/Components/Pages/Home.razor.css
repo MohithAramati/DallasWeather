@@ -1,0 +1,149 @@
+﻿.page {
+    max-width: 720px;
+    margin: 2rem auto;
+    padding: 1.5rem;
+    font-family: system-ui, sans-serif;
+    color: #1f2937;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+}
+
+.top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+}
+
+h1 {
+    margin: 0;
+    font-size: 1.5rem;
+}
+
+.muted {
+    color: #6b7280;
+    font-size: .9rem;
+    margin: .25rem 0;
+}
+
+.btn {
+    padding: .6rem 1rem;
+    background: #fff;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+    .btn:hover {
+        background: #f3f4f6;
+    }
+
+.tiles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .75rem;
+    margin: 1.25rem 0;
+}
+
+.tile {
+    background: #f3f4f6;
+    border-radius: 8px;
+    padding: 1rem;
+}
+
+    .tile span {
+        display: block;
+        color: #4b5563;
+        font-size: .9rem;
+    }
+
+    .tile strong {
+        font-size: 1.5rem;
+    }
+
+.filter {
+    display: block;
+    font-size: .9rem;
+    color: #4b5563;
+}
+
+    .filter input {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+        margin: .3rem 0 1rem;
+        padding: .6rem;
+        font-size: 1rem;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+    }
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th, td {
+    padding: .5rem .25rem;
+    text-align: right;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+    th:first-child, td:first-child {
+        text-align: left;
+    }
+
+    th button, .link {
+        padding: .5rem 0;
+        background: none;
+        border: 0;
+        font: inherit;
+        cursor: pointer;
+    }
+
+    th button {
+        font-weight: 600;
+    }
+
+.link {
+    color: #1d4ed8;
+}
+
+.details td {
+    background: #f9fafb;
+    padding: .75rem;
+    line-height: 1.6;
+}
+
+.notice {
+    background: #fef3c7;
+    color: #78350f;
+    padding: .75rem;
+    border-radius: 8px;
+}
+
+.state {
+    text-align: center;
+    padding: 3rem 1rem;
+}
+
+.error {
+    color: #b91c1c;
+}
+
+.spinner {
+    width: 32px;
+    height: 32px;
+    margin: 0 auto 1rem;
+    border: 3px solid #e5e7eb;
+    border-top-color: #1d4ed8;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
