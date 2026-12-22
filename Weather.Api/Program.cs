@@ -4,8 +4,11 @@ using Weather.Api;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddProblemDetails();
-builder.Services.Configure<WeatherOptions>(
-    builder.Configuration.GetSection("Weather"));
+builder.Services.AddOptions<WeatherOptions>()
+    .BindConfiguration("Weather")
+    .Validate(o => Uri.TryCreate(o.BaseUrl, UriKind.Absolute, out _),
+        "Weather:BaseUrl must be a full URL.")
+    .ValidateOnStart();
 
 builder.Services.AddHttpClient<OpenMeteoClient>((sp, http) =>
 {
