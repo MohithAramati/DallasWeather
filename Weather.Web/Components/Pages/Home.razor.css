@@ -1,7 +1,8 @@
 ﻿.page {
-    max-width: 720px;
+    max-width: 820px;
     margin: 2rem auto;
-    padding: 1.5rem;
+    padding: 1.75rem;
+    box-sizing: border-box;
     font-family: system-ui, sans-serif;
     color: #1f2937;
     background: #fff;
@@ -9,16 +10,21 @@
     border-radius: 12px;
 }
 
-.top {
+.top, .count {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 1rem;
 }
 
+.count {
+    min-height: 48px;
+    margin-top: .5rem;
+}
+
 h1 {
     margin: 0;
-    font-size: 1.5rem;
+    font-size: 1.75rem;
 }
 
 .muted {
@@ -29,6 +35,8 @@ h1 {
 
 .btn {
     padding: .6rem 1rem;
+    font: inherit;
+    color: inherit;
     background: #fff;
     border: 1px solid #d1d5db;
     border-radius: 8px;
@@ -39,11 +47,16 @@ h1 {
         background: #f3f4f6;
     }
 
+button:focus-visible, input:focus-visible {
+    outline: 3px solid #1d4ed8;
+    outline-offset: 2px;
+}
+
 .tiles {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, 1fr);
     gap: .75rem;
-    margin: 1.25rem 0;
+    margin: 1.5rem 0;
 }
 
 .tile {
@@ -52,29 +65,39 @@ h1 {
     padding: 1rem;
 }
 
-    .tile span {
+    .tile span, .tile small {
         display: block;
         color: #4b5563;
         font-size: .9rem;
     }
 
     .tile strong {
-        font-size: 1.5rem;
+        display: block;
+        font-size: 1.6rem;
+        margin: .15rem 0;
     }
 
-.filter {
-    display: block;
-    font-size: .9rem;
-    color: #4b5563;
+.filters {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: .75rem;
 }
 
-    .filter input {
+    .filters label {
+        font-size: .9rem;
+        color: #4b5563;
+    }
+
+    .filters input {
         display: block;
         width: 100%;
         box-sizing: border-box;
-        margin: .3rem 0 1rem;
+        margin-top: .3rem;
         padding: .6rem;
+        font: inherit;
         font-size: 1rem;
+        color: #1f2937;
+        background: #fff;
         border: 1px solid #d1d5db;
         border-radius: 8px;
     }
@@ -85,9 +108,11 @@ table {
 }
 
 th, td {
-    padding: .5rem .25rem;
+    padding: .5rem;
     text-align: right;
+    white-space: nowrap;
     border-bottom: 1px solid #e5e7eb;
+    font-variant-numeric: tabular-nums;
 }
 
     th:first-child, td:first-child {
@@ -99,21 +124,43 @@ th, td {
         background: none;
         border: 0;
         font: inherit;
+        color: inherit;
         cursor: pointer;
     }
 
-    th button {
-        font-weight: 600;
-    }
+th {
+    font-weight: 600;
+}
 
 .link {
     color: #1d4ed8;
+}
+
+.range {
+    width: 38%;
+    text-align: center;
+}
+
+.track {
+    position: relative;
+    height: 10px;
+    background: #f3f4f6;
+    border-radius: 5px;
+}
+
+.bar {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    background: #ea580c;
+    border-radius: 5px;
 }
 
 .details td {
     background: #f9fafb;
     padding: .75rem;
     line-height: 1.6;
+    white-space: normal;
 }
 
 .notice {
@@ -145,5 +192,30 @@ th, td {
 @keyframes spin {
     to {
         transform: rotate(360deg);
+    }
+}
+
+@media (max-width: 600px) {
+    .page {
+        margin: 0;
+        padding: 1rem;
+        border: 0;
+        border-radius: 0;
+    }
+
+    .tiles, .filters {
+        grid-template-columns: 1fr 1fr;
+    }
+
+        .tile:last-child, .filters label:last-child {
+            grid-column: 1 / -1;
+        }
+
+    .range {
+        display: none;
+    }
+
+    th, td {
+        padding: .5rem .25rem;
     }
 }

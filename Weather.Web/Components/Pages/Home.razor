@@ -1,5 +1,6 @@
 ﻿@page "/"
 @rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using System.Globalization
 @inject IHttpClientFactory Factory
 
 <PageTitle>Dallas Weather</PageTitle>
@@ -34,68 +35,106 @@
     }
     else
     {
-        <section class="tiles">
-            <div class="tile">
-                <span>Hottest</span>
-                <strong>@Temp(Loaded.Max(r => r.MaxTempF))@Unit</strong>
-            </div>
-            <div class="tile">
-                <span>Coldest</span>
-                <strong>@Temp(Loaded.Min(r => r.MinTempF))@Unit</strong>
-            </div>
+        var rows = Rows.ToList();
+
+        @if (Loaded.Any())
+        {
+            var hottest = Loaded.MaxBy(r => r.MaxTempF)!;
+            var coldest = Loaded.MinBy(r => r.MinTempF)!;
+            var wettest = Loaded.MaxBy(r => r.PrecipitationIn)!;
+
+            <section class="tiles">
+                <div class="tile">
+                    <span>Hottest</span>
+                    <strong>@Temp(hottest.MaxTempF)@Unit</strong>
+                    <small>@Day(hottest)</small>
+                </div>
+                <div class="tile">
+                    <span>Coldest</span>
+                    <strong>@Temp(coldest.MinTempF)@Unit</strong>
+                    <small>@Day(coldest)</small>
+                </div>
+                <div class="tile">
+                    <span>Most rain</span>
+                    <strong>@Rain(wettest)</strong>
+                    <small>@Day(wettest)</small>
+                </div>
+            </section>
+        }
+
+        <section class="filters">
+            <label>
+                Hide lows below (@Unit)
+                <input type="number" placeholder="Such as 60"
+                       @bind="_minTemp" @bind:event="oninput" />
+            </label>
         </section>
 
-        <label class="filter">
-            Hide days with a low below (@Unit)
-            <input type="number" placeholder="Type a number, such as 60"
-                   @bind="_minTemp" @bind:event="oninput" />
-        </label>
+        <div class="count">
+            <p class="muted" role="status">@rows.Count of @Loaded.Count() dates shown</p>
+            @if (HasFilter)
+            {
+                <button class="btn" @onclick="ClearFilter">Clear filter</button>
+            }
+        </div>
 
-        <table>
-            <thead>
-                <tr>
-                    @foreach (var col in Columns)
-                    {
-                        <th aria-sort="@AriaSort(col.Key)">
-                            <button @onclick="() => SortBy(col.Key)">
-                                @col.Label @Arrow(col.Key)
-                            </button>
-                        </th>
-                    }
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var row in Rows)
-                {
-                    var isOpen = _open == row.Date;
-                    <tr @key="row.Input">
-                        <td>
-                            <button class="link"
-                                    aria-expanded="@(isOpen ? "true" : "false")"
-                                    @onclick="() => ToggleRow(row.Date)">
-                                @row.Date?.ToString("yyyy-MM-dd")
-                            </button>
-                        </td>
-                        <td>@Temp(row.MinTempF)</td>
-                        <td>@Temp(row.MaxTempF)</td>
-                        <td>@(row.PrecipitationIn?.ToString("0.00")) in</td>
+        @if (rows.Count == 0)
+        {
+            <p class="state">No dates to show.</p>
+        }
+        else
+        {
+            <table>
+                <thead>
+                    <tr>
+                        @foreach (var col in Columns)
+                        {
+                            @if (col.Key == "max")
+                            {
+                                <th class="range">Range</th>
+                            }
+                            <th aria-sort="@AriaSort(col.Key)">
+                                <button @onclick="() => SortBy(col.Key)">
+                                    @col.Label @Arrow(col.Key)
+                                </button>
+                            </th>
+                        }
                     </tr>
-                    @if (isOpen)
+                </thead>
+                <tbody>
+                    @foreach (var row in rows)
                     {
-                        <tr class="details">
-                            <td colspan="4">
-                                <div>Written in file as: @row.Input</div>
-                                <div>Temperature swing: @Swing(row)</div>
+                        var isOpen = _open == row.Date;
+                        <tr>
+                            <td>
+                                <button class="link"
+                                        aria-expanded="@(isOpen ? "true" : "false")"
+                                        @onclick="() => ToggleRow(row.Date)">
+                                    @Day(row)
+                                </button>
                             </td>
+                            <td>@Temp(row.MinTempF)</td>
+                            <td class="range">
+                                <div class="track" aria-hidden="true">
+                                    <div class="bar" style="@BarStyle(row)"></div>
+                                </div>
+                            </td>
+                            <td>@Temp(row.MaxTempF)</td>
+                            <td>@Rain(row)</td>
                         </tr>
+                        @if (isOpen)
+                        {
+                            <tr class="details">
+                                <td colspan="5">
+                                    <div>Written in file as: @row.Input</div>
+                                    <div>Temperature swing: @Swing(row)</div>
+                                </td>
+                            </tr>
+                        }
                     }
-                }
-            </tbody>
-        </table>
-
-        <p class="muted" role="status">
-            @Rows.Count() of @Loaded.Count() dates shown
-        </p>
+                </tbody>
+            </table>
+        }
 
         @foreach (var problem in _rows.Where(r => r.Status != "Ok"))
         {
@@ -123,6 +162,8 @@
     private string Unit => _celsius ? "°C" : "°F";
     private IEnumerable<WeatherRow> Loaded => _rows.Where(r => r.Status == "Ok");
 
+    private bool HasFilter => _minTemp is not null;
+
     protected override Task OnInitializedAsync() => LoadAsync();
 
     private async Task LoadAsync()
@@ -146,15 +187,32 @@
 
     private double? Convert(double? f) => _celsius ? (f - 32) * 5 / 9 : f;
     private string Temp(double? f) => Convert(f)?.ToString("0.0") ?? "–";
+    private static string Day(WeatherRow r) => r.Date?.ToString("yyyy-MM-dd") ?? r.Input;
+    private static string Rain(WeatherRow r) => $"{r.PrecipitationIn:0.00} in";
 
     private string Swing(WeatherRow r) =>
         $"{Convert(r.MaxTempF) - Convert(r.MinTempF):0.0}{Unit}";
 
+    // Places each bar on one shared scale, from the coldest low to the hottest high.
+    private string BarStyle(WeatherRow r)
+    {
+        var low = Loaded.Min(x => x.MinTempF) ?? 0;
+        var high = Loaded.Max(x => x.MaxTempF) ?? 0;
+        var span = Math.Max(high - low, 1);
+        var left = ((r.MinTempF ?? low) - low) / span * 100;
+        var width = ((r.MaxTempF ?? low) - (r.MinTempF ?? low)) / span * 100;
+
+        return string.Create(CultureInfo.InvariantCulture,
+            $"left:{left:0.#}%;width:{width:0.#}%");
+    }
+
     private void ToggleUnit()
     {
         _celsius = !_celsius;
-        _minTemp = null; 
+        _minTemp = null; // the old number was in the other unit
     }
+
+    private void ClearFilter() => _minTemp = null;
 
     private void ToggleRow(DateOnly? date) => _open = _open == date ? null : date;
 
